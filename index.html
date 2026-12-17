@@ -115,11 +115,11 @@ function stats(yearIdxList){
 function render(){
   const ys=[stats([0]),stats([1]),stats([2])],cum=stats([0,1,2]);
   let cumCr=[0,0,0],run=0;const cumSem=ys.map(s=>{const a=run+s.sem[0],b=a+s.sem[1];run=b;return[a,b];});
-  let h="<thead><tr><th class='zh' rowspan='2'>中文科目</th><th rowspan='2'>英文科目</th>"+
+  let h="<thead><tr><th class='zh' rowspan='2'>中文科目</th>"+
     YEARS.map(y=>"<th colspan='4'>"+y+"</th>").join("")+"</tr><tr>"+
     YEARS.map(()=>"<th>學分（上/下・總）</th><th>上</th><th>下</th><th>學年</th>").join("")+"</tr></thead><tbody>";
   data.forEach((row,ri)=>{
-    h+="<tr><td class='zh edit' data-act='subject' data-r='"+ri+"'>"+esc(row.zh)+"</td><td class='en'>"+esc(row.en)+"</td>";
+    h+="<tr><td class='zh edit' data-act='subject' data-r='"+ri+"'>"+esc(row.zh)+"</td>";
     row.years.forEach((r,yi)=>{
       if(!r){h+="<td class='edit blank' data-act='credits' data-r='"+ri+"' data-y='"+yi+"'>/</td>"+
         ["g1","g2","gy"].map(f=>"<td class='edit blank' data-act='grade' data-r='"+ri+"' data-y='"+yi+"' data-f='"+f+"'>/</td>").join("");return;}
@@ -130,7 +130,7 @@ function render(){
     h+="</tr>";
   });
   h+="</tbody><tfoot>";
-  const srow=(label,cells,cls)=>"<tr"+(cls?" class='"+cls+"'":"")+"><td class='zh' colspan='2'>"+label+"</td>"+cells+"</tr>";
+  const srow=(label,cells,cls)=>"<tr"+(cls?" class='"+cls+"'":"")+"><td class='zh'>"+label+"</td>"+cells+"</tr>";
   // 數值欄放在表格最左邊（標籤後前三欄依序為高一／高二／高三），不必橫向捲動
   const left=vals=>vals.map((v,i)=>"<td>"+YEARS[i]+" "+v+"</td>").join("")+"<td colspan='9'></td>";
   h+=srow("學期學分",left(ys.map(s=>s.sem[0].toFixed(1)+" / "+s.sem[1].toFixed(1))));
@@ -167,12 +167,11 @@ document.getElementById("tbl").addEventListener("click",e=>{
       r.c1=v("#c1");r.c2=v("#c2");save();render();dlg.close();};
   }else if(td.dataset.act==="subject"){
     openDlg("<h2>編輯科目</h2><label>中文科目</label><input id='zh' value='"+esc(row.zh)+"'>"+
-      "<label>英文科目</label><input id='en' value='"+esc(row.en)+"'>"+
       "<div class='row'><button id='ok'>儲存</button><button data-close>取消</button></div>"+
       "<label>刪除學年紀錄</label><div class='row' style='margin-top:4px'>"+
       YEARS.map((y,i)=>row.years[i]?"<button class='danger' data-dely='"+i+"'>刪除"+y+"紀錄</button>":"").join("")+
       "</div><div class='row'><button class='danger' id='delrow'>刪除整列科目</button></div>");
-    dlg.querySelector("#ok").onclick=()=>{row.zh=dlg.querySelector("#zh").value.trim()||row.zh;row.en=dlg.querySelector("#en").value.trim();save();render();dlg.close();};
+    dlg.querySelector("#ok").onclick=()=>{row.zh=dlg.querySelector("#zh").value.trim()||row.zh;save();render();dlg.close();};
     dlg.querySelectorAll("[data-dely]").forEach(b=>b.onclick=()=>{
       if(confirm("刪除「"+row.zh+"」的"+YEARS[+b.dataset.dely]+"紀錄？")){row.years[+b.dataset.dely]=null;save();render();dlg.close();}});
     dlg.querySelector("#delrow").onclick=()=>{
@@ -181,12 +180,12 @@ document.getElementById("tbl").addEventListener("click",e=>{
   const c=dlg.querySelector("[data-close]");if(c)c.onclick=()=>dlg.close();
 });
 document.getElementById("add").onclick=()=>{
-  openDlg("<h2>新增科目</h2><label>中文科目</label><input id='zh'><label>英文科目（可留空）</label><input id='en'>"+
+  openDlg("<h2>新增科目</h2><label>中文科目</label><input id='zh'>"+
     "<div class='row'><button id='ok'>新增</button><button data-close>取消</button></div>");
   dlg.querySelector("[data-close]").onclick=()=>dlg.close();
   dlg.querySelector("#ok").onclick=()=>{
     const zh=dlg.querySelector("#zh").value.trim();if(!zh)return;
-    data.push({zh,en:dlg.querySelector("#en").value.trim(),years:[null,null,null]});
+    data.push({zh,en:"",years:[null,null,null]});
     save();render();dlg.close();};
 };
 document.getElementById("reset").onclick=()=>{
