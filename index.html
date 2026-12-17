@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPA 成績表｜胡志明市臺灣學校課程成績表</title>
+<meta name="description" content="公開 GPA 成績表工具：輸入自己的學分與等第，即時計算未加權與加權 GPA。資料只存在你的瀏覽器，不上傳。">
+<style>
+  :root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#1a1d21;--muted:#6b7280;--border:#d7dbe0;--head:#eef1f5;--accent:#2563eb}
+  @media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--text:#e8eaed;--muted:#9aa3ad;--border:#333a44;--head:#232932;--accent:#6ea8fe}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+  main{max-width:1280px;margin:0 auto;padding:20px 14px 48px}
+  h1{font-size:22px;margin:4px 0 6px}
+  .sub{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 14px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 0 14px}
+  .summary .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+  .summary .card.cum{background:#ff6d00;border-color:#ff6d00;color:#1a1206}
+  .summary .t{font-size:13px;color:var(--muted);margin-bottom:4px}
+  .summary .card.cum .t{color:#4a2c00;font-weight:700}
+  .summary .v{font-size:17px;font-weight:800}
+  button{font:inherit;font-size:14px;padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--border);border-radius:12px}
+  table{border-collapse:collapse;min-width:1080px;width:100%;font-size:14px}
+  th,td{border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:7px 8px;text-align:center;white-space:nowrap}
+  th{background:var(--head);position:sticky;top:0;z-index:2}
+  td.zh,th.zh{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;min-width:150px}
+  th.zh{background:var(--head);z-index:3}
+  td.en{text-align:left;color:var(--muted);font-size:13px}
+  td.edit{cursor:pointer}
+  td.edit:hover{background:rgba(37,99,235,.10)}
+  td.blank{color:var(--muted)}
+  tfoot td{font-weight:600;background:var(--head)}
+  tfoot td.zh{background:var(--head)}
+  tr.cum td{background:#ff6d00!important;color:#1a1206;font-weight:800}
+  .scale{margin-top:18px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.9}
+  .scale b{display:block;margin-bottom:4px}
+  .note{color:var(--muted);font-size:13px;line-height:1.7;margin-top:14px}
+  dialog{border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);padding:20px;min-width:min(340px,90vw)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  dialog h2{font-size:16px;margin:0 0 14px}
+  .grades{display:flex;gap:8px;flex-wrap:wrap}
+  .grades button{font-size:17px;font-weight:700;padding:10px 16px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
+  .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .danger{color:#dc2626;border-color:#dc2626}
+  .danger:hover{color:#dc2626;border-color:#dc2626;background:rgba(220,38,38,.08)}
+</style>
+</head>
+<body>
+<main>
+  <h1>胡志明市臺灣學校成績單－課程成績表</h1>
+  <p class="sub">公開 GPA 計算工具：點按儲存格輸入你自己的學分與等第，GPA 即時重算。資料只存在你這台裝置的瀏覽器裡，不會上傳、別人也看不到。預設科目與學分為範本、等第預設全部為 A，可自行新增、修改或刪除。</p>
+  <div class="summary" id="summary"></div>
+  <div class="toolbar">
+    <button id="add">＋ 新增科目</button>
+    <button id="export">匯出備份</button>
+    <button id="importBtn">匯入備份</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <button id="reset">重置為範本</button>
+  </div>
+  <div class="wrap"><table id="tbl"></table></div>
+  <div class="scale"><b>成績換算級距</b>
+    80–100 分＝A（4 點）｜70–未滿 80＝B（3 點）｜60–未滿 70＝C（2 點）｜50–未滿 60＝D（1 點）｜未滿 50＝F（0 點）
+  </div>
+  <p class="note">計算方式：GPA 以「學年等第」計算（A=4、B=3、C=2、D=1、F=0）。未加權為各科學年等第點數平均；加權為 Σ（學年總學分 × 點數）÷ 已填學年等第科目之學年總學分。修改學期等第不會自動改變學年等第，請一併確認。清除瀏覽器資料會遺失輸入內容，建議定期匯出備份。</p>
+</main>
+<dialog id="dlg"></dialog>
+<script>
+const KEY="gpa-transcript-v2";
+const PTS={A:4,B:3,C:2,D:1,F:0};
+const YEARS=["高一","高二","高三"];
+// 範本：科目與學分（等第預設全部 A，由使用者修改）
+const T=[
+["國語文","Mandarin",[4,4],[4,4],null],["英語文","English",[4,4],[4,4],null],
+["數學","Mathematics",[4,4],null,null],["數學A","Mathematics A",null,[4,4],null],
+["歷史","History",[2,2],[2,null],null],["地理","Geography",[2,2],[null,2],null],
+["公民與社會","Civics and Society",[2,null],[2,2],null],["物理","Physics",[null,2],null,null],
+["化學","Chemistry",[2,null],null,null],["生物","Biology",[null,2],null,null],
+["地球科學","Earth Sciences",[2,null],null,null],["生物－探究A","Biology A",null,[null,2],null],
+["地球科學－探索8","Earth Sciences-Explore8",null,[2,null],null],["生涯規劃","Career Planning",[null,1],null,null],
+["生活科技","Living Technology",null,[null,2],null],["資訊科技","Information Technology",[null,2],null,null],
+["體育","Physical Education",[2,2],[2,2],null],["全民國防教育","National Defense Education",[1,1],null,null],
+["越南語文","Vietnam Language",[1,1],null,null],["選修物理－力學一","Mechanics I",null,[2,null],null],
+["選修物理－力學二與熱學","Mechanics II and Thermal Physics",null,[null,2],null],
+["選修化學－物質與能量","Matter and Energy",null,[2,null],null],
+["選修化學－物質構造與反應速率","Chemical Structure and Kinetics",null,[null,2],null],
+["選修生物－細胞與遺傳","Cell and Genetics",null,[2,null],null],
+["選修生物－生命的起源、植物體的構造與功能","Origin of Life, and Plant Structure & Function",null,[null,2],null],
+["選修地球科學－地質與環境","Geology and the Environment",null,[2,null],null],
+["團體活動時間","group activity time",[0,0],[null,0],null],
+["西貢時光機－越南的美麗與哀愁","Saigon Epoch—The Beauty and Sorrow of Vietnam",[1,1],null,null],
+["西貢時光機－越南社會與人文","Saigon Epoch—Vietnamese society and humanities",null,[1,1],null],
+["英語多元文化","English in Cultural Context",[1,1],[1,1],null],
+["故事創作與影像敘事","Create a story and video narrative",[2,null],null,null],
+["你所不知道的一切","all the things you never knew",[null,2],null,null]];
+function template(){return T.map(r=>({zh:r[0],en:r[1],years:[2,3,4].map(i=>r[i]?{c1:r[i][0],c2:r[i][1],g1:r[i][0]!=null?"A":"",g2:r[i][1]!=null?"A":"",gy:"A"}:null)}));}
+let data;
+try{data=JSON.parse(localStorage.getItem(KEY))||template();}catch(e){data=template();}
+if(!Array.isArray(data))data=template();
+const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtCr=v=>v==null?"":Number(v).toFixed(1);
+const fmt2=v=>v==null?"—":v.toFixed(2);
+function stats(yearIdxList){
+  let sem=[0,0],pts=0,n=0,wsum=0,wcr=0;
+  for(const row of data)for(const yi of yearIdxList){const r=row.years[yi];if(!r)continue;
+    sem[0]+=r.c1||0;sem[1]+=r.c2||0;
+    if(r.gy&&PTS[r.gy]!=null){pts+=PTS[r.gy];n++;const tc=(r.c1||0)+(r.c2||0);wsum+=tc*PTS[r.gy];wcr+=tc;}}
+  return{sem,unw:n?pts/n:null,wtd:wcr?wsum/wcr:null};
+}
+function render(){
+  const ys=[stats([0]),stats([1]),stats([2])],cum=stats([0,1,2]);
+  let cumCr=[0,0,0],run=0;const cumSem=ys.map(s=>{const a=run+s.sem[0],b=a+s.sem[1];run=b;return[a,b];});
+  let h="<thead><tr><th class='zh' rowspan='2'>中文科目</th><th rowspan='2'>英文科目</th>"+
+    YEARS.map(y=>"<th colspan='4'>"+y+"</th>").join("")+"</tr><tr>"+
+    YEARS.map(()=>"<th>學分（上/下・總）</th><th>上</th><th>下</th><th>學年</th>").join("")+"</tr></thead><tbody>";
+  data.forEach((row,ri)=>{
+    h+="<tr><td class='zh edit' data-act='subject' data-r='"+ri+"'>"+esc(row.zh)+"</td><td class='en'>"+esc(row.en)+"</td>";
+    row.years.forEach((r,yi)=>{
+      if(!r){h+="<td class='edit blank' data-act='credits' data-r='"+ri+"' data-y='"+yi+"'>/</td>"+
+        ["g1","g2","gy"].map(f=>"<td class='edit blank' data-act='grade' data-r='"+ri+"' data-y='"+yi+"' data-f='"+f+"'>/</td>").join("");return;}
+      const tc=(r.c1||0)+(r.c2||0);
+      h+="<td class='edit' data-act='credits' data-r='"+ri+"' data-y='"+yi+"'>"+(fmtCr(r.c1)||"／")+" / "+(fmtCr(r.c2)||"／")+"（"+tc.toFixed(1)+"）</td>"+
+        ["g1","g2","gy"].map(f=>"<td class='edit"+(r[f]?"":" blank")+"' data-act='grade' data-r='"+ri+"' data-y='"+yi+"' data-f='"+f+"'>"+(r[f]||"／")+"</td>").join("");
+    });
+    h+="</tr>";
+  });
+  h+="</tbody><tfoot>";
+  const srow=(label,cells,cls)=>"<tr"+(cls?" class='"+cls+"'":"")+"><td class='zh' colspan='2'>"+label+"</td>"+cells+"</tr>";
+  // 數值欄放在表格最左邊（標籤後前三欄依序為高一／高二／高三），不必橫向捲動
+  const left=vals=>vals.map((v,i)=>"<td>"+YEARS[i]+" "+v+"</td>").join("")+"<td colspan='9'></td>";
+  h+=srow("學期學分",left(ys.map(s=>s.sem[0].toFixed(1)+" / "+s.sem[1].toFixed(1))));
+  h+=srow("累計學分（Total Credits）",left(cumSem.map(c=>c[0].toFixed(1)+" / "+c[1].toFixed(1))));
+  h+=srow("學年 GPA（未加權）",left(ys.map(s=>fmt2(s.unw))));
+  h+=srow("學年 GPA（加權）",left(ys.map(s=>fmt2(s.wtd))));
+  h+=srow("累計 GPA（未加權 / 加權）","<td colspan='12'>未加權 "+fmt2(cum.unw)+" ／ 加權 "+fmt2(cum.wtd)+"（累計學分 "+run.toFixed(1)+"）</td>","cum");
+  h+="</tfoot>";
+  document.getElementById("tbl").innerHTML=h;
+  document.getElementById("summary").innerHTML=
+    YEARS.map((y,i)=>"<div class='card'><div class='t'>"+y+" GPA</div><div class='v'>未加權 "+fmt2(ys[i].unw)+" ／ 加權 "+fmt2(ys[i].wtd)+"</div></div>").join("")+
+    "<div class='card cum'><div class='t'>累計 GPA（未加權 / 加權）</div><div class='v'>未加權 "+fmt2(cum.unw)+" ／ 加權 "+fmt2(cum.wtd)+"</div></div>";
+}
+const dlg=document.getElementById("dlg");
+function openDlg(html){dlg.innerHTML=html;dlg.showModal();}
+function ensureRec(ri,yi){if(!data[ri].years[yi])data[ri].years[yi]={c1:null,c2:null,g1:"",g2:"",gy:""};return data[ri].years[yi];}
+document.getElementById("tbl").addEventListener("click",e=>{
+  const td=e.target.closest("td[data-act]");if(!td)return;
+  const ri=+td.dataset.r,yi=td.dataset.y!=null?+td.dataset.y:null,row=data[ri];
+  if(td.dataset.act==="grade"){
+    const f=td.dataset.f,fl={g1:"上學期",g2:"下學期",gy:"學年"}[f];
+    openDlg("<h2>"+esc(row.zh)+"｜"+YEARS[yi]+fl+"等第</h2><div class='grades'>"+
+      ["A","B","C","D","F"].map(g=>"<button data-g='"+g+"'>"+g+"</button>").join("")+
+      "<button data-g=''>清除</button></div><div class='row'><button data-close>取消</button></div>");
+    dlg.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{ensureRec(ri,yi)[f]=b.dataset.g;save();render();dlg.close();});
+  }else if(td.dataset.act==="credits"){
+    const r=ensureRec(ri,yi);
+    openDlg("<h2>"+esc(row.zh)+"｜"+YEARS[yi]+"學分</h2>"+
+      "<label>上學期學分（沒有課留空）</label><input id='c1' type='number' min='0' step='0.5' value='"+(r.c1??"")+"'>"+
+      "<label>下學期學分（沒有課留空）</label><input id='c2' type='number' min='0' step='0.5' value='"+(r.c2??"")+"'>"+
+      "<div class='row'><button id='ok'>儲存</button><button data-close>取消</button></div>");
+    dlg.querySelector("#ok").onclick=()=>{
+      const v=id=>{const x=dlg.querySelector(id).value.trim();return x===""?null:Math.max(0,parseFloat(x)||0);};
+      r.c1=v("#c1");r.c2=v("#c2");save();render();dlg.close();};
+  }else if(td.dataset.act==="subject"){
+    openDlg("<h2>編輯科目</h2><label>中文科目</label><input id='zh' value='"+esc(row.zh)+"'>"+
+      "<label>英文科目</label><input id='en' value='"+esc(row.en)+"'>"+
+      "<div class='row'><button id='ok'>儲存</button><button data-close>取消</button></div>"+
+      "<label>刪除學年紀錄</label><div class='row' style='margin-top:4px'>"+
+      YEARS.map((y,i)=>row.years[i]?"<button class='danger' data-dely='"+i+"'>刪除"+y+"紀錄</button>":"").join("")+
+      "</div><div class='row'><button class='danger' id='delrow'>刪除整列科目</button></div>");
+    dlg.querySelector("#ok").onclick=()=>{row.zh=dlg.querySelector("#zh").value.trim()||row.zh;row.en=dlg.querySelector("#en").value.trim();save();render();dlg.close();};
+    dlg.querySelectorAll("[data-dely]").forEach(b=>b.onclick=()=>{
+      if(confirm("刪除「"+row.zh+"」的"+YEARS[+b.dataset.dely]+"紀錄？")){row.years[+b.dataset.dely]=null;save();render();dlg.close();}});
+    dlg.querySelector("#delrow").onclick=()=>{
+      if(confirm("刪除整列科目「"+row.zh+"」？")){data.splice(ri,1);save();render();dlg.close();}};
+  }
+  const c=dlg.querySelector("[data-close]");if(c)c.onclick=()=>dlg.close();
+});
+document.getElementById("add").onclick=()=>{
+  openDlg("<h2>新增科目</h2><label>中文科目</label><input id='zh'><label>英文科目（可留空）</label><input id='en'>"+
+    "<div class='row'><button id='ok'>新增</button><button data-close>取消</button></div>");
+  dlg.querySelector("[data-close]").onclick=()=>dlg.close();
+  dlg.querySelector("#ok").onclick=()=>{
+    const zh=dlg.querySelector("#zh").value.trim();if(!zh)return;
+    data.push({zh,en:dlg.querySelector("#en").value.trim(),years:[null,null,null]});
+    save();render();dlg.close();};
+};
+document.getElementById("reset").onclick=()=>{
+  if(confirm("重置為範本？你在這個瀏覽器輸入的成績會全部清除。")){data=template();save();render();}};
+document.getElementById("export").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download="gpa-transcript-backup.json";a.click();URL.revokeObjectURL(a.href);};
+const imp=document.getElementById("importFile");
+document.getElementById("importBtn").onclick=()=>imp.click();
+imp.onchange=()=>{const f=imp.files[0];if(!f)return;f.text().then(t=>{
+  try{const d=JSON.parse(t);if(!Array.isArray(d))throw 0;data=d;save();render();}
+  catch(e){alert("匯入失敗：檔案格式不正確。");}imp.value="";});};
+render();
+</script>
+</body>
+</html>
